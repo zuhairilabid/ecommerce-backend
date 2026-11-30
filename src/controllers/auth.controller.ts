@@ -4,7 +4,8 @@ import type { Request, Response } from "express";
 
 import { db } from "../db";
 import { addresses, passwordResetTokens, users, type UserRow } from "../db/schema";
-import { env } from "../env";
+import { config } from 'dotenv';
+config({ path: '.env' }); // or .env.local
 import { HttpError } from "../lib/http-error";
 import { signAuthToken } from "../lib/jwt";
 import { hashPassword, verifyPassword } from "../lib/password";
@@ -72,7 +73,7 @@ export async function register(req: Request, res: Response) {
       nama: nama.trim(),
       email: cleanEmail,
       passwordHash,
-      role: "PENGGUNA",
+      role: "user",
     })
     .returning();
 
@@ -116,7 +117,7 @@ export async function loginAdmin(req: Request, res: Response) {
     throw new HttpError(401, "Kredensial admin tidak valid.");
   }
 
-  if (user.role !== "ADMIN") {
+  if (user.role !== "admin") {
     throw new HttpError(403, "Akses ditolak: akun tidak memiliki hak akses admin.");
   }
 
@@ -165,7 +166,13 @@ export async function requestPasswordReset(req: Request, res: Response) {
 
   const otp = generateOtp();
   const otpHash = await hashPassword(otp);
-  const expiresAt = new Date(Date.now() + env.OTP_TTL_MINUTES * 60 * 1000);
+
+  const otpTtlMinutes = process.env.OTP_TTL_MINUTES;
+  if (!otpTtlMinutes) {
+    throw new Error("OTP_TTL_MINUTES is not set");
+  }
+
+  const expiresAt = new Date(Date.now() + parseInt(otpTtlMinutes) * 60 * 1000);
 
   // Invalidate any outstanding token for this account before issuing a new one.
   await db
@@ -187,7 +194,7 @@ export async function requestPasswordReset(req: Request, res: Response) {
       expiresAt,
       // The mock frontend displays the OTP directly. In production the OTP
       // should be delivered by an email provider instead.
-      ...(env.NODE_ENV !== "production" ? { otp } : {}),
+      ...(process.env.NODE_ENV !== "production" ? { otp } : {}),
     },
   });
 }
