@@ -1,47 +1,51 @@
 import cors from "cors";
-import express, { Request, Response } from "express";
-import { config } from "./config/index.js";
-import { errorHandler } from "./middleware/errorHandler.js";
-import { notFound } from "./middleware/notFound.js";
+import express from "express";
+import helmet from "helmet";
+import morgan from "morgan";
 
-const app = express();
+const env = {
+  NODE_ENV: process.env.NODE_ENV ?? "development",
+};
 
-/* ---------- Global Middlewares ---------- */
-app.use(express.json());
+const corsOrigins = (process.env.CORS_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+import { errorHandler, notFoundHandler } from "./middleware/error-handler";
+import routes from "./routes";
 
+export function createApp() {
+  const app = express();
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      const isAllowed = origin && (origin.startsWith('http://localhost:') || origin === config.ORIGIN_FRONTEND);
-      if (!origin || isAllowed) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
-    credentials: true,
-  }),
-);
+  app.disable("x-powered-by");
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: corsOrigins,
+      credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    }),
+  );
+  app.use(express.json({ limit: "2mb" }));
+  app.use(express.urlencoded({ extended: true }));
 
-/* ---------- Health Check ---------- */
-app.get("/", (req: Request, res: Response) => {
-	res.json({
-		status: "ok",
-		message: "Server is running",
-	});
-});
+  if (env.NODE_ENV !== "test") {
+    app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
+  }
 
-/* ---------- Routes ---------- */
+  app.get("/", (_req, res) => {
+    res.json({
+      success: true,
+      message: "LPPM Store API",
+      data: { docs: "/api/health" },
+    });
+  });
 
+  app.use("/api", routes);
 
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
-// app.use("/api/cart", cartRoutes);
-
-/* ---------- 404 ---------- */
-app.use(notFound);
-
-/* ---------- Error Handler ---------- */
-app.use(errorHandler);
-
-export default app;
+  return app;
+}
