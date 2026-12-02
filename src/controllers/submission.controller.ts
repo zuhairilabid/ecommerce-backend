@@ -28,7 +28,7 @@ import type {
   CreateSubmissionInput,
   SubmissionListQuery,
   UpdateSubmissionStatusInput,
-} from "../validators/schemas";
+} from "../validators/schemas.js";
 
 async function generateSubmissionCode(): Promise<string> {
   const year = new Date().getFullYear();
@@ -209,7 +209,7 @@ export async function listAdminSubmissions(req: Request, res: Response) {
 export async function getSubmissionDetail(req: Request, res: Response) {
   const submission = await requireSubmissionByIdentifier(req.params.id);
 
-  if (req.user!.role !== "ADMIN" && submission.userId !== req.user!.id) {
+  if (req.user!.role !== "admin" && submission.userId !== req.user!.id) {
     throw new HttpError(404, "Pengajuan tidak ditemukan.");
   }
 

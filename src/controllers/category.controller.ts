@@ -4,7 +4,7 @@ import type { Request, Response } from "express";
 import { db } from "../db";
 import { books, categories } from "../db/schema";
 import { HttpError } from "../lib/http-error";
-import type { CategoryPayloadInput, UpdateCategoryInput } from "../validators/schemas";
+import type { CategoryPayloadInput, UpdateCategoryInput } from "../validators/schemas.js";
 
 export async function listAdminCategories(_req: Request, res: Response) {
   const rows = await db

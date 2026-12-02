@@ -13,7 +13,9 @@ import {
   payments,
   type BookRow,
 } from "../db/schema";
-import { env } from "../env";
+
+import { config } from 'dotenv';
+config({ path: '.env' }); // or .env.local
 import { HttpError } from "../lib/http-error";
 import {
   generateOrderNumber,
@@ -22,7 +24,7 @@ import {
 } from "../lib/order-helpers";
 import { getPagination, paginationMeta } from "../lib/pagination";
 import { serializeOrders } from "../lib/serializers";
-import type { CreateOrderInput, OrderListQuery } from "../validators/schemas";
+import type { CreateOrderInput, OrderListQuery } from "../validators/schemas.js";
 
 interface OrderLine {
   bookId: string;
@@ -183,8 +185,8 @@ export async function createOrder(req: Request, res: Response) {
   }
 
   const subtotal = lines.reduce((total, line) => total + line.lineTotal, 0);
-  const shippingFee = env.SHIPPING_FEE;
-  const adminFee = env.ADMIN_FEE;
+  const shippingFee = process.env.SHIPPING_FEE;
+  const adminFee = process.env.ADMIN_FEE;
   const total = subtotal + shippingFee + adminFee;
 
   const orderNumber = await generateUniqueOrderNumber();
@@ -300,7 +302,7 @@ export async function listOrders(req: Request, res: Response) {
 export async function getOrderDetail(req: Request, res: Response) {
   const order = await requireOrderByIdentifier(req.params.id);
 
-  if (req.user!.role !== "ADMIN" && order.userId !== req.user!.id) {
+  if (req.user!.role !== "admin" && order.userId !== req.user!.id) {
     throw new HttpError(404, "Pesanan tidak ditemukan.");
   }
 

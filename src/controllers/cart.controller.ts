@@ -5,7 +5,7 @@ import { db } from "../db";
 import { books, cartItems, carts, type CartRow } from "../db/schema";
 import { HttpError } from "../lib/http-error";
 import { serializeBooks } from "../lib/serializers";
-import type { AddCartItemInput, UpdateCartItemInput } from "../validators/schemas";
+import type { AddCartItemInput, UpdateCartItemInput } from "../validators/schemas.js";
 
 async function getOrCreateCart(userId: string): Promise<CartRow> {
   const [existing] = await db

@@ -6,7 +6,7 @@ import { books, categories } from "../db/schema";
 import { getPagination, paginationMeta } from "../lib/pagination";
 import { serializeBooks } from "../lib/serializers";
 import { requireBookByIdentifier } from "../lib/catalog-helpers";
-import type { BookListQuery } from "../validators/schemas";
+import type { BookListQuery } from "../validators/schemas.js";
 
 function sortExpression(sort: BookListQuery["sort"]) {
   switch (sort) {

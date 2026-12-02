@@ -9,7 +9,7 @@ import type {
   ChangeAdminPasswordInput,
   UpdatePasswordInput,
   UpdateProfileInput,
-} from "../validators/schemas";
+} from "../validators/schemas.js";
 import { toPublicUser } from "./auth.controller";
 
 export async function updateProfile(req: Request, res: Response) {
@@ -84,7 +84,7 @@ export async function changeAdminPassword(req: Request, res: Response) {
     throw new HttpError(404, "Pengguna tidak ditemukan.");
   }
 
-  if (user.role !== "ADMIN") {
+  if (user.role !== "admin") {
     throw new HttpError(403, "Hanya admin yang dapat mengubah password di sini.");
   }
 
