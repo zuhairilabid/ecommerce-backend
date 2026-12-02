@@ -1,0 +1,252 @@
+import { inArray } from "drizzle-orm";
+
+import { db } from "../db";
+import {
+  bookAuthors,
+  bookDiscounts,
+  bookImages,
+  bookKeywords,
+  categories,
+  orderItems,
+  payments,
+  submissionAssets,
+  submissionAuthors,
+  submissionKeywords,
+  type AddressRow,
+  type BookRow,
+  type OrderRow,
+  type SubmissionRow,
+} from "../db/schema";
+import { formatDateId } from "./helpers";
+
+function uniqueStrings(values: Array<string | null | undefined>): string[] {
+  return [...new Set(values.filter((value): value is string => Boolean(value)))];
+}
+
+export function serializeAddress(address: AddressRow) {
+  return {
+    id: address.id,
+    namaPenerima: address.namaPenerima,
+    telepon: address.telepon,
+    alamatLengkap: address.alamatLengkap,
+    provinsi: address.provinsi,
+    kota: address.kota,
+    kodePos: address.kodePos,
+    isDefault: address.isDefault,
+  };
+}
+
+export async function serializeBooks(rows: BookRow[]) {
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((row) => row.id);
+  const categoryIds = uniqueStrings(rows.map((row) => row.categoryId));
+
+  const [categoryRows, authorRows, keywordRows, imageRows, discountRows] = await Promise.all([
+    categoryIds.length
+      ? db.select().from(categories).where(inArray(categories.id, categoryIds))
+      : Promise.resolve([]),
+    db.select().from(bookAuthors).where(inArray(bookAuthors.bookId, ids)),
+    db.select().from(bookKeywords).where(inArray(bookKeywords.bookId, ids)),
+    db.select().from(bookImages).where(inArray(bookImages.bookId, ids)),
+    db.select().from(bookDiscounts).where(inArray(bookDiscounts.bookId, ids)),
+  ]);
+
+  const categoryMap = new Map(categoryRows.map((row) => [row.id, row.nama]));
+  const discountMap = new Map(discountRows.map((row) => [row.bookId, row]));
+
+  const authorsMap = new Map<string, string[]>();
+  for (const row of [...authorRows].sort((a, b) => a.urutan - b.urutan)) {
+    const list = authorsMap.get(row.bookId) ?? [];
+    list.push(row.nama);
+    authorsMap.set(row.bookId, list);
+  }
+
+  const keywordsMap = new Map<string, string[]>();
+  for (const row of keywordRows) {
+    const list = keywordsMap.get(row.bookId) ?? [];
+    list.push(row.kataKunci);
+    keywordsMap.set(row.bookId, list);
+  }
+
+  const imagesMap = new Map<string, string[]>();
+  for (const row of [...imageRows].sort((a, b) => a.urutan - b.urutan)) {
+    const list = imagesMap.get(row.bookId) ?? [];
+    list.push(row.url);
+    imagesMap.set(row.bookId, list);
+  }
+
+  return rows.map((book) => {
+    const discount = discountMap.get(book.id);
+    const authors = authorsMap.get(book.id) ?? [book.penulis];
+    const images = imagesMap.get(book.id) ?? [book.coverUrl];
+
+    return {
+      id: book.id,
+      slug: book.slug,
+      judul: book.judul,
+      penulis: book.penulis,
+      harga: book.harga,
+      stok: book.stok,
+      coverUrl: book.coverUrl,
+      kategori: book.categoryId ? (categoryMap.get(book.categoryId) ?? "") : "",
+      categoryId: book.categoryId,
+      status: book.status,
+      terakhirDiubah: formatDateId(book.updatedAt),
+      updatedAt: book.updatedAt,
+      createdAt: book.createdAt,
+      deskripsi: book.deskripsi ?? undefined,
+      isbn: book.isbn ?? undefined,
+      tahunTerbit: book.tahunTerbit ?? undefined,
+      berat: book.berat ?? undefined,
+      panjang: book.panjang ?? undefined,
+      lebar: book.lebar ?? undefined,
+      tinggi: book.tinggi ?? undefined,
+      kataKunci: keywordsMap.get(book.id) ?? [],
+      daftarPenulis: authors,
+      gambarProduk: images,
+      submissionId: book.submissionId,
+      discount: discount
+        ? {
+            originalPrice: discount.originalPrice,
+            discountLabel: discount.discountLabel,
+          }
+        : undefined,
+    };
+  });
+}
+
+export async function serializeSubmissions(rows: SubmissionRow[]) {
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((row) => row.id);
+
+  const [assetRows, authorRows, keywordRows] = await Promise.all([
+    db.select().from(submissionAssets).where(inArray(submissionAssets.submissionId, ids)),
+    db.select().from(submissionAuthors).where(inArray(submissionAuthors.submissionId, ids)),
+    db.select().from(submissionKeywords).where(inArray(submissionKeywords.submissionId, ids)),
+  ]);
+
+  const assetsMap = new Map<string, Array<{ nama: string; tipe: string; ukuran: string; url?: string }>>();
+  for (const row of [...assetRows].sort((a, b) => a.urutan - b.urutan)) {
+    const list = assetsMap.get(row.submissionId) ?? [];
+    list.push({
+      nama: row.nama,
+      tipe: row.tipe,
+      ukuran: row.ukuran,
+      ...(row.url ? { url: row.url } : {}),
+    });
+    assetsMap.set(row.submissionId, list);
+  }
+
+  const authorsMap = new Map<string, string[]>();
+  for (const row of [...authorRows].sort((a, b) => a.urutan - b.urutan)) {
+    const list = authorsMap.get(row.submissionId) ?? [];
+    list.push(row.nama);
+    authorsMap.set(row.submissionId, list);
+  }
+
+  const keywordsMap = new Map<string, string[]>();
+  for (const row of keywordRows) {
+    const list = keywordsMap.get(row.submissionId) ?? [];
+    list.push(row.kataKunci);
+    keywordsMap.set(row.submissionId, list);
+  }
+
+  return rows.map((submission) => {
+    const authors = authorsMap.get(submission.id) ?? [];
+    return {
+      id: submission.id,
+      kode: submission.kode,
+      judulKarya: submission.judulKarya,
+      kategori: submission.kategori,
+      tanggalPengajuan: formatDateId(submission.createdAt),
+      createdAt: submission.createdAt,
+      penulis: submission.penulis ?? authors[0],
+      status: submission.status,
+      isbn: submission.isbn ?? undefined,
+      tahunTerbit: submission.tahunTerbit ?? undefined,
+      harga: submission.harga ?? undefined,
+      deskripsi: submission.deskripsi ?? undefined,
+      kataKunci: keywordsMap.get(submission.id) ?? [],
+      daftarPenulis: authors,
+      aset: assetsMap.get(submission.id) ?? [],
+      processedAt: submission.processedAt,
+    };
+  });
+}
+
+export async function serializeOrders(rows: OrderRow[]) {
+  if (rows.length === 0) return [];
+
+  const ids = rows.map((row) => row.id);
+
+  const [itemRows, paymentRows] = await Promise.all([
+    db.select().from(orderItems).where(inArray(orderItems.orderId, ids)),
+    db.select().from(payments).where(inArray(payments.orderId, ids)),
+  ]);
+
+  const itemsMap = new Map<string, typeof itemRows>();
+  for (const row of itemRows) {
+    const list = itemsMap.get(row.orderId) ?? [];
+    list.push(row);
+    itemsMap.set(row.orderId, list);
+  }
+
+  const paymentMap = new Map(paymentRows.map((row) => [row.orderId, row]));
+
+  return rows.map((order) => {
+    const items = itemsMap.get(order.id) ?? [];
+    const payment = paymentMap.get(order.id);
+    const firstItem = items[0];
+
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      items: items.map((item) => ({
+        bookId: item.bookId ?? "",
+        qty: item.qty,
+        hargaSnapshot: item.harga,
+        judul: item.judul,
+        penulis: item.penulis ?? undefined,
+        coverUrl: item.coverUrl ?? undefined,
+        lineTotal: item.lineTotal,
+      })),
+      subtotal: order.subtotal,
+      shippingFee: order.shippingFee,
+      adminFee: order.adminFee,
+      biayaLayanan: order.adminFee,
+      discountTotal: order.discountTotal,
+      total: order.total,
+      address: {
+        id: order.addressId ?? "",
+        namaPenerima: order.recipientName,
+        telepon: order.recipientPhone,
+        alamatLengkap: order.fullAddress,
+        provinsi: order.province,
+        kota: order.city,
+        kodePos: order.postalCode,
+      },
+      paymentMethod: order.paymentMethod,
+      vaNumber: order.vaNumber ?? undefined,
+      status: order.status,
+      createdAt: order.createdAt,
+      paidAt: order.paidAt,
+      customerName: order.customerName ?? undefined,
+      customerEmail: order.customerEmail ?? undefined,
+      firstProductTitle: firstItem?.judul,
+      otherProductsCount: Math.max(0, items.length - 1),
+      payment: payment
+        ? {
+            id: payment.id,
+            method: payment.method,
+            vaNumber: payment.vaNumber,
+            amount: payment.amount,
+            status: payment.status,
+            paidAt: payment.paidAt,
+            expiresAt: payment.expiresAt,
+          }
+        : undefined,
+    };
+  });
+}
