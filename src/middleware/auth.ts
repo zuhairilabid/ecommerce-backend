@@ -1,32 +1,62 @@
-import { NextFunction, Request, Response } from "express";
-import JwtService from "../utils/jwtServices.js";
-import { AppError } from "./errorHandler.js";
+import { eq } from "drizzle-orm";
+import type { NextFunction, Request, Response } from "express";
 
- const auth = (req: Request, res: Response, next: NextFunction) => {
+import { db } from "../db/index.js";
+import { users } from "../db/schema.js";
+import { HttpError } from "../lib/http-error.js";
+import { verifyAuthToken } from "../lib/jwt.js";
+
+export async function requireAuth(req: Request, _res: Response, next: NextFunction) {
   try {
-    const authHeader = req.headers.authorization;
+    const header = req.headers.authorization;
 
-    if (!authHeader?.startsWith("Bearer ")) {
-    throw new AppError("Unauthorised User", 401);
+    if (!header?.startsWith("Bearer ")) {
+      throw new HttpError(401, "Token autentikasi tidak ditemukan.");
     }
 
-    const token = authHeader.split(" ")[1];
+    const token = header.slice("Bearer ".length).trim();
 
-    const decoded = JwtService.verify(token);
+    if (!token) {
+      throw new HttpError(401, "Token autentikasi tidak ditemukan.");
+    }
+
+    let payload;
+
+    try {
+      payload = verifyAuthToken(token);
+    } catch {
+      throw new HttpError(401, "Token autentikasi tidak valid atau sudah kedaluwarsa.");
+    }
+
+    const [user] = await db.select().from(users).where(eq(users.id, payload.sub)).limit(1);
+
+    if (!user) {
+      throw new HttpError(401, "Akun tidak ditemukan.");
+    }
 
     req.user = {
-      id: decoded.id,
-      role: decoded.role,
+      id: user.id,
+      nama: user.nama,
+      email: user.email,
+      role: user.role,
     };
 
     next();
-  } catch (err: unknown) {
-    if (err instanceof Error) {
-      if (err.name === "TokenExpiredError") {
-        return next(new AppError("Token expired", 401));
-      }
-    }
-    return next(new AppError("Unauthorised User", 401));
+  } catch (error) {
+    next(error);
   }
-};
-export default auth;
+}
+
+export function requireAdmin(req: Request, _res: Response, next: NextFunction) {
+  if (!req.user) {
+    next(new HttpError(401, "Autentikasi diperlukan."));
+    return;
+  }
+
+  if (req.user.role !== "admin") {
+    next(new HttpError(403, "Akses ditolak: akun tidak memiliki hak akses admin."));
+    return;
+  }
+
+  next();
+}
