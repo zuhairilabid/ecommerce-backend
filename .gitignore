@@ -9,3 +9,8 @@ tsconfig.json
 Test.ts
 .dockerignore
 drizzle.config.ts
+*.txt
+/postman
+.postman
+migrate-debug.ts
+*.log
