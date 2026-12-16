@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { Request, Response } from "express";
 
 import { db } from "../db";
@@ -10,19 +10,23 @@ import type { BookListQuery } from "../validators/schemas.js";
 
 function sortExpression(sort: BookListQuery["sort"]) {
   switch (sort) {
+    case "price_asc":
     case "termurah":
       return asc(books.harga);
+    case "price_desc":
     case "termahal":
       return desc(books.harga);
+    case "title_asc":
     case "judul":
       return asc(books.judul);
+    case "newest":
     case "terbaru":
     default:
       return desc(books.createdAt);
   }
 }
 
-async function buildBookConditions(query: BookListQuery, onlyPublished: boolean) {
+function buildBookConditions(query: BookListQuery, onlyPublished: boolean) {
   const conditions: SQL[] = [];
 
   if (onlyPublished) {
@@ -43,36 +47,35 @@ async function buildBookConditions(query: BookListQuery, onlyPublished: boolean)
   }
 
   if (query.kategori) {
-    const [category] = await db
-      .select({ id: categories.id })
-      .from(categories)
-      .where(sql`lower(${categories.nama}) = ${query.kategori.toLowerCase()}`)
-      .limit(1);
-
-    // Unknown category simply yields no results.
-    conditions.push(category ? eq(books.categoryId, category.id) : sql`false`);
+    conditions.push(
+      inArray(
+        books.categoryId,
+        db
+          .select({ id: categories.id })
+          .from(categories)
+          .where(sql`lower(${categories.nama}) = ${query.kategori.toLowerCase()}`),
+      ),
+    );
   }
 
   return conditions.length > 0 ? and(...conditions)! : undefined;
 }
 
 export async function listBooks(req: Request, res: Response) {
-  const query = req.query as unknown as BookListQuery;
+  const query = res.locals.query as BookListQuery;
   const { page, limit, offset } = getPagination(query);
-  const where = await buildBookConditions(query, true);
+  const where = buildBookConditions(query, true);
 
-  const [{ value: total }] = await db
-    .select({ value: count() })
-    .from(books)
-    .where(where);
-
-  const rows = await db
-    .select()
-    .from(books)
-    .where(where)
-    .orderBy(sortExpression(query.sort))
-    .limit(limit)
-    .offset(offset);
+  const [[{ value: total }], rows] = await Promise.all([
+    db.select({ value: count() }).from(books).where(where),
+    db
+      .select()
+      .from(books)
+      .where(where)
+      .orderBy(sortExpression(query.sort))
+      .limit(limit)
+      .offset(offset),
+  ]);
 
   res.json({
     success: true,
@@ -82,7 +85,7 @@ export async function listBooks(req: Request, res: Response) {
   });
 }
 
-export async function getBookDetail(req: Request, res: Response) {
+export async function getBookDetail(req: Request<{ id: string }>, res: Response) {
   const book = await requireBookByIdentifier(req.params.id);
 
   if (book.status !== "published") {

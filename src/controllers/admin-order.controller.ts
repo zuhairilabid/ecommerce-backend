@@ -23,7 +23,6 @@ import {
   users,
 } from "../db/schema";
 import { endOfDay, startOfDay } from "../lib/helpers";
-import { HttpError } from "../lib/http-error";
 import { requireOrderByIdentifier } from "../lib/order-helpers";
 import { getPagination, paginationMeta } from "../lib/pagination";
 import { serializeOrders } from "../lib/serializers";
@@ -33,7 +32,7 @@ import type {
 } from "../validators/schemas.js";
 
 export async function listAdminOrders(req: Request, res: Response) {
-  const query = req.query as unknown as AdminOrderListQuery;
+  const query = res.locals.query as AdminOrderListQuery;
   const { page, limit, offset } = getPagination(query);
   const conditions: SQL[] = [];
 
@@ -63,18 +62,16 @@ export async function listAdminOrders(req: Request, res: Response) {
 
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const [{ value: total }] = await db
-    .select({ value: count() })
-    .from(orders)
-    .where(where);
-
-  const rows = await db
-    .select()
-    .from(orders)
-    .where(where)
-    .orderBy(desc(orders.createdAt))
-    .limit(limit)
-    .offset(offset);
+  const [[{ value: total }], rows] = await Promise.all([
+    db.select({ value: count() }).from(orders).where(where),
+    db
+      .select()
+      .from(orders)
+      .where(where)
+      .orderBy(desc(orders.createdAt))
+      .limit(limit)
+      .offset(offset),
+  ]);
 
   res.json({
     success: true,
@@ -84,7 +81,7 @@ export async function listAdminOrders(req: Request, res: Response) {
   });
 }
 
-export async function getAdminOrder(req: Request, res: Response) {
+export async function getAdminOrder(req: Request<{ id: string }>, res: Response) {
   const order = await requireOrderByIdentifier(req.params.id);
   const [serialized] = await serializeOrders([order]);
 
@@ -95,7 +92,7 @@ export async function getAdminOrder(req: Request, res: Response) {
   });
 }
 
-export async function updateOrderStatus(req: Request, res: Response) {
+export async function updateOrderStatus(req: Request<{ id: string }>, res: Response) {
   const { status, note } = req.body as UpdateOrderStatusInput;
   const order = await requireOrderByIdentifier(req.params.id);
   const now = new Date();
@@ -141,37 +138,39 @@ export async function updateOrderStatus(req: Request, res: Response) {
 }
 
 export async function getAdminStats(_req: Request, res: Response) {
-  const [orderStats, revenueStats, bookStats, userStats, submissionStats, lowStockStats] =
-    await Promise.all([
-      db.select({ value: count() }).from(orders),
-      db
-        .select({ value: sum(orders.total) })
-        .from(orders)
-        .where(
-          inArray(orders.status, [
-            "paid",
-            "menunggu_pengiriman",
-            "sedang_dikirim",
-            "selesai",
-          ]),
-        ),
-      db.select({ value: count() }).from(books),
-      db.select({ value: count() }).from(users),
-      db
-        .select({ value: count() })
-        .from(submissions)
-        .where(eq(submissions.status, "menunggu")),
-      db
-        .select({ value: count() })
-        .from(books)
-        .where(and(eq(books.status, "published"), lte(books.stok, 5))),
-    ]);
-
-  const recentOrders = await db
-    .select()
-    .from(orders)
-    .orderBy(desc(orders.createdAt))
-    .limit(5);
+  const [
+    orderStats,
+    revenueStats,
+    bookStats,
+    userStats,
+    submissionStats,
+    lowStockStats,
+    recentOrders,
+  ] = await Promise.all([
+    db.select({ value: count() }).from(orders),
+    db
+      .select({ value: sum(orders.total) })
+      .from(orders)
+      .where(
+        inArray(orders.status, [
+          "paid",
+          "menunggu_pengiriman",
+          "sedang_dikirim",
+          "selesai",
+        ]),
+      ),
+    db.select({ value: count() }).from(books),
+    db.select({ value: count() }).from(users),
+    db
+      .select({ value: count() })
+      .from(submissions)
+      .where(eq(submissions.status, "menunggu")),
+    db
+      .select({ value: count() })
+      .from(books)
+      .where(and(eq(books.status, "published"), lte(books.stok, 5))),
+    db.select().from(orders).orderBy(desc(orders.createdAt)).limit(5),
+  ]);
 
   res.json({
     success: true,

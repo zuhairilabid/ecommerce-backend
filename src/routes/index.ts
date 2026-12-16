@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 
 import * as addressController from "../controllers/address.controller";
 import * as adminCatalogController from "../controllers/admin-catalog.controller";
@@ -19,8 +19,9 @@ import {
   adminOrderListQuerySchema,
   bookIdParamSchema,
   bookListQuerySchema,
+  bulkDeleteCategoriesSchema,
+  bulkDiscountBooksSchema,
   categoryPayloadSchema,
-  changeAdminPasswordSchema,
   createBookSchema,
   createOrderSchema,
   createSubmissionSchema,
@@ -28,6 +29,7 @@ import {
   idParamSchema,
   loginSchema,
   orderListQuerySchema,
+  publicSubmissionSchema,
   registerSchema,
   resetPasswordSchema,
   submissionListQuerySchema,
@@ -36,10 +38,13 @@ import {
   updateBookStatusSchema,
   updateCartItemSchema,
   updateCategorySchema,
+  updateEmailSchema,
   updateOrderStatusSchema,
   updatePasswordSchema,
   updateProfileSchema,
   updateSubmissionStatusSchema,
+  uploadAdminProductMediaSchema,
+  uploadAdminProductPreviewSchema,
   verifyOtpSchema,
   addressPayloadSchema,
 } from "../validators/schemas.js";
@@ -91,7 +96,6 @@ router.post("/auth/logout", requireAuth, asyncHandler(authController.logout));
 /* Profile                                                                    */
 /* -------------------------------------------------------------------------- */
 
-router.get("/profile", requireAuth, asyncHandler(authController.me));
 router.patch(
   "/profile",
   requireAuth,
@@ -103,6 +107,12 @@ router.patch(
   requireAuth,
   validate({ body: updatePasswordSchema }),
   asyncHandler(profileController.updatePassword),
+);
+router.patch(
+  "/profile/email",
+  requireAuth,
+  validate({ body: updateEmailSchema }),
+  asyncHandler(profileController.updateEmail),
 );
 
 /* -------------------------------------------------------------------------- */
@@ -116,7 +126,7 @@ router.post(
   validate({ body: addressPayloadSchema }),
   asyncHandler(addressController.createAddress),
 );
-router.put(
+router.patch(
   "/addresses/:id",
   requireAuth,
   validate({ params: idParamSchema, body: updateAddressSchema }),
@@ -200,9 +210,15 @@ router.post(
 );
 
 /* -------------------------------------------------------------------------- */
-/* Submissions (authenticated user)                                           */
+/* Submissions (authenticated & public form)                                  */
 /* -------------------------------------------------------------------------- */
 
+router.post(
+  "/submissions/public",
+  express.json({ limit: "35mb" }),
+  validate({ body: publicSubmissionSchema }),
+  asyncHandler(submissionController.createPublicSubmission),
+);
 router.post(
   "/submissions",
   requireAuth,
@@ -230,16 +246,28 @@ const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireAdmin);
 
-adminRouter.patch(
-  "/password",
-  validate({ body: changeAdminPasswordSchema }),
-  asyncHandler(profileController.changeAdminPassword),
+adminRouter.post(
+  "/uploads/product-images",
+  express.json({ limit: "25mb" }),
+  validate({ body: uploadAdminProductMediaSchema }),
+  asyncHandler(adminCatalogController.uploadAdminProductMedia),
+);
+adminRouter.post(
+  "/uploads/product-preview",
+  express.json({ limit: "36mb" }),
+  validate({ body: uploadAdminProductPreviewSchema }),
+  asyncHandler(adminCatalogController.uploadAdminProductPreview),
 );
 
 adminRouter.get(
   "/books",
   validate({ query: adminBookListQuerySchema }),
   asyncHandler(adminCatalogController.listAdminBooks),
+);
+adminRouter.patch(
+  "/books/bulk-discount",
+  validate({ body: bulkDiscountBooksSchema }),
+  asyncHandler(adminCatalogController.bulkDiscountBooks),
 );
 adminRouter.get(
   "/books/:id",
@@ -251,7 +279,7 @@ adminRouter.post(
   validate({ body: createBookSchema }),
   asyncHandler(adminCatalogController.createBook),
 );
-adminRouter.put(
+adminRouter.patch(
   "/books/:id",
   validate({ params: idParamSchema, body: updateBookSchema }),
   asyncHandler(adminCatalogController.updateBook),
@@ -276,7 +304,12 @@ adminRouter.post(
   validate({ body: categoryPayloadSchema }),
   asyncHandler(categoryController.createCategory),
 );
-adminRouter.put(
+adminRouter.post(
+  "/categories/bulk-delete",
+  validate({ body: bulkDeleteCategoriesSchema }),
+  asyncHandler(categoryController.bulkDeleteCategories),
+);
+adminRouter.patch(
   "/categories/:id",
   validate({ params: idParamSchema, body: updateCategorySchema }),
   asyncHandler(categoryController.updateCategory),
@@ -303,8 +336,9 @@ adminRouter.patch(
   asyncHandler(adminOrderController.updateOrderStatus),
 );
 
-adminRouter.get("/stats", asyncHandler(adminOrderController.getAdminStats));
+adminRouter.get("/dashboard/stats", asyncHandler(adminOrderController.getAdminStats));
 
+adminRouter.get("/submissions/stream", submissionController.streamAdminSubmissions);
 adminRouter.get(
   "/submissions",
   validate({ query: submissionListQuerySchema }),
@@ -319,11 +353,6 @@ adminRouter.patch(
   "/submissions/:id/status",
   validate({ params: idParamSchema, body: updateSubmissionStatusSchema }),
   asyncHandler(submissionController.updateSubmissionStatus),
-);
-adminRouter.patch(
-  "/submissions/:id/process",
-  validate({ params: idParamSchema }),
-  asyncHandler(submissionController.processSubmission),
 );
 
 router.use("/admin", adminRouter);

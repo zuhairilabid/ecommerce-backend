@@ -1,3 +1,4 @@
+import path from "node:path";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
@@ -7,7 +8,8 @@ const env = {
   NODE_ENV: process.env.NODE_ENV ?? "development",
 };
 
-const corsOrigins = (process.env.CORS_ORIGINS ?? "")
+const localOrigins = env.NODE_ENV === "development" ? "http://localhost:3000,http://127.0.0.1:3000" : "";
+const corsOrigins = (process.env.CORS_ORIGINS ?? localOrigins)
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
@@ -18,7 +20,11 @@ export function createApp() {
   const app = express();
 
   app.disable("x-powered-by");
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    }),
+  );
   app.use(
     cors({
       origin: corsOrigins,
@@ -27,8 +33,19 @@ export function createApp() {
       allowedHeaders: ["Content-Type", "Authorization"],
     }),
   );
-  app.use(express.json({ limit: "2mb" }));
+  app.use((req, res, next) => {
+    if (
+      req.path.startsWith("/api/v1/submissions/public") ||
+      req.path.startsWith("/api/v1/admin/uploads/product-images") ||
+      req.path.startsWith("/api/v1/admin/uploads/product-preview")
+    ) {
+      next();
+      return;
+    }
+    express.json({ limit: "2mb" })(req, res, next);
+  });
   app.use(express.urlencoded({ extended: true }));
+  app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
 
   if (env.NODE_ENV !== "test") {
     app.use(morgan(env.NODE_ENV === "production" ? "combined" : "dev"));
@@ -38,11 +55,11 @@ export function createApp() {
     res.json({
       success: true,
       message: "LPPM Store API",
-      data: { docs: "/api/health" },
+      data: { docs: "/api/v1/health" },
     });
   });
 
-  app.use("/api", routes);
+  app.use("/api/v1", routes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
