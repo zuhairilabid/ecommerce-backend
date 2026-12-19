@@ -11,8 +11,8 @@
     "build": "npm run lint && tsc",
     "lint": "eslint src",
     "start": "node dist/index.js",
-    "db:generate": "drizzle-kit generate --config drizzle.config.ts",
-    "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/db/seed.ts",
     "test:routes": "npm run build && node tests/routes.cjs"
   },
