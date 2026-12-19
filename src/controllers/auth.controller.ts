@@ -7,6 +7,7 @@ import { addresses, passwordResetTokens, users, type UserRow } from "../db/schem
 import { config } from 'dotenv';
 config({ path: '.env' }); // or .env.local
 import { HttpError } from "../lib/http-error";
+import { sendOtpEmail } from "../lib/mailer";
 import { signAuthToken } from "../lib/jwt";
 import { hashPassword, verifyPassword } from "../lib/password";
 import { serializeAddress } from "../lib/serializers";
@@ -186,15 +187,14 @@ export async function requestPasswordReset(req: Request, res: Response) {
     expiresAt,
   });
 
+  await sendOtpEmail(cleanEmail, otp, parseInt(otpTtlMinutes));
+
   res.json({
     success: true,
-    message: "OTP reset kata sandi berhasil dibuat.",
+    message: "OTP reset kata sandi berhasil dikirim ke email.",
     data: {
       email: cleanEmail,
       expiresAt,
-      // The mock frontend displays the OTP directly. In production the OTP
-      // should be delivered by an email provider instead.
-      ...(process.env.NODE_ENV !== "production" ? { otp } : {}),
     },
   });
 }

@@ -111,7 +111,16 @@ const bookListQueryBase = paginationQuerySchema.extend({
   q: z.string().trim().optional(),
   kategori: z.string().trim().optional(),
   status: z.enum(PRODUCT_STATUS_VALUES).optional(),
-  sort: z.enum(["terbaru", "termurah", "termahal", "judul"]).default("terbaru"),
+  sort: z
+    .enum(["terbaru", "termurah", "termahal", "judul", "newest", "price_asc", "price_desc", "title"])
+    .default("terbaru")
+    .transform((val) => {
+      if (val === "newest") return "terbaru";
+      if (val === "price_asc") return "termurah";
+      if (val === "price_desc") return "termahal";
+      if (val === "title") return "judul";
+      return val;
+    }),
 });
 
 export const bookListQuerySchema = bookListQueryBase;

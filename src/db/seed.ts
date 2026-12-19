@@ -1,6 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 
-import { db, sqlClient } from "./index.js";
+import { db, sqlClient } from "./seed/index.js";
 import {
   bookAuthors,
   bookDiscounts,
