@@ -7,6 +7,7 @@ import { db } from "../../db";
 import { addresses, passwordResetTokens, users, type AddressRow, type UserRow } from "../../db/schema";
 import { invalidateAuthUserCache, primeAuthUserCache } from "../../core/middleware/auth";
 import { HttpError } from "../../core/http/http-error";
+import { sendOtpEmail } from "../../lib/mailer";
 import { signAuthToken } from "../../core/security/jwt";
 import { hashPassword, verifyPassword } from "../../core/security/password";
 import { serializeAddress } from "../account/account.serializer";
@@ -201,14 +202,14 @@ export async function requestPasswordReset(req: Request, res: Response) {
     expiresAt,
   });
 
+  await sendOtpEmail(cleanEmail, otp, env.OTP_TTL_MINUTES);
+
   res.json({
     success: true,
-    message: "OTP reset kata sandi berhasil dibuat.",
+    message: "OTP reset kata sandi berhasil dikirim ke email.",
     data: {
       email: cleanEmail,
       expiresAt,
-      // In production the OTP should be delivered by an email provider instead.
-      ...(!env.isProduction ? { otp } : {}),
     },
   });
 }
