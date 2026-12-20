@@ -7,9 +7,11 @@ import morgan from "morgan";
 import { env } from "./core/env";
 import { errorHandler, notFoundHandler } from "./core/middleware/error-handler";
 import apiRouter from "./routes";
+import { apiRateLimiter } from "./core/middleware/rate-limit";
 
 export function createApp() {
   const app = express();
+  app.use("/api/v1", apiRateLimiter);
 
   app.disable("x-powered-by");
   app.use(
