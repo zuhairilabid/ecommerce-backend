@@ -247,6 +247,10 @@ class OnnxEmbedder:
         self._lock = threading.Lock()
 
     # -- setup -------------------------------------------------------------
+    def prepare(self) -> None:
+        """Download the model files if missing and load the ONNX session."""
+        self._ensure_ready()
+
     def _ensure_ready(self) -> None:
         with self._lock:
             if self._session is not None:

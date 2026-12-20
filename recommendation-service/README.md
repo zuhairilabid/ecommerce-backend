@@ -18,21 +18,20 @@ Panduan integrasi lengkap (arsitektur, endpoint publik, env backend, checklist v
 ## Prasyarat
 
 - **Python 3.11+** (diuji pada Python 3.12), `pip` tersedia.
-- **±150 MB ruang disk** untuk model di folder `models/` (diunduh otomatis saat start pertama).
+- **±150 MB ruang disk** untuk model di folder `models/` (diunduh otomatis oleh `setup.ps1`, atau saat start pertama).
 - **PowerShell** (Windows) untuk skrip `setup.ps1` / `run.ps1`. Di shell lain jalankan perintah manual di bawah.
 
 ## Menjalankan
 
 ```powershell
 cd recommendation-service
-.\setup.ps1   # sekali saja: buat .venv + pasang requirements.txt
+.\setup.ps1   # sekali saja: buat .venv, pasang requirements.txt, unduh model ke .\models
 .\run.ps1     # jalankan uvicorn di http://127.0.0.1:8100
 ```
 
-- `setup.ps1` membuat `.venv` lalu menjalankan `pip install -r requirements.txt`.
+- `setup.ps1` membuat `.venv`, menjalankan `pip install -r requirements.txt`, lalu menjalankan `download_model.py` untuk mengunduh `model_quint8_avx2.onnx` + `tokenizer.json` ke `./models` dan memverifikasi model bisa dimuat. Folder `models/`, `.venv/`, dan `cache/` ada di dalam `recommendation-service/` dan sudah masuk `.gitignore` (tidak di-commit).
 - `run.ps1` menjalankan `.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8100`.
-- Start pertama mengunduh `model_quint8_avx2.onnx` dan `tokenizer.json` ke `./models` (butuh internet sekali saja). Start berikutnya memakai cache lokal.
-- Jika model sudah pernah diunduh di tempat lain (misalnya `D:\College Stuff\Project\models`), arahkan `MODEL_DIR` di `.env` ke folder tersebut agar tidak mengunduh ulang.
+- Jika model sudah ada di `./models`, `setup.ps1` / `download_model.py` memakai ulang berkas tersebut tanpa mengunduh ulang. Start pertama tanpa `setup.ps1` juga akan mengunduh model otomatis.
 - Verifikasi: `Invoke-RestMethod http://127.0.0.1:8100/status` → `ready: true`, `backend: "onnx-local"`, `degraded: false`.
 
 Perintah manual (tanpa skrip):
@@ -40,6 +39,7 @@ Perintah manual (tanpa skrip):
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe download_model.py
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8100
 ```
 
@@ -159,7 +159,7 @@ Folder `cache/`, `models/`, `.venv/`, `.env`, dan `__pycache__/` sudah masuk `.g
 | `app/catalog.py` | Model `Book` (`from_lppm`), `document_text()`, indeks lexical, matriks vektor `Catalog`. |
 | `app/recommend.py` | `search` (hybrid), `similar_books`, `popular`, `recommend_from_session`, `EVENT_WEIGHTS`, MMR, alasan. |
 | `app/sessions.py` | `SessionStore`: event log per sesi, TTL, dedupe, batas ukuran, persistensi JSON. |
-| `setup.ps1`, `run.ps1` | Setup `.venv` + dependensi dan menjalankan uvicorn di `127.0.0.1:8100`. |
+| `setup.ps1`, `run.ps1`, `download_model.py` | Setup `.venv` + dependensi + unduh/verifikasi model, dan menjalankan uvicorn di `127.0.0.1:8100`. |
 | `requirements.txt` | `fastapi`, `uvicorn[standard]`, `httpx`, `numpy`, `python-dotenv`, `onnxruntime`, `tokenizers`, `pytest`. |
 
 ## Troubleshooting
@@ -169,7 +169,8 @@ Folder `cache/`, `models/`, `.venv/`, `.env`, dan `__pycache__/` sudah masuk `.g
 | `run.ps1` → "No .venv found" | Jalankan `.\setup.ps1` terlebih dahulu. |
 | `GET /status` → `ready: false` | Model masih diunduh/dimuat saat start; tunggu, lalu cek log uvicorn. |
 | `degraded: true`, `backend: "hash-fallback"` | Backend ONNX gagal dimuat (model rusak/tidak bisa diunduh). Cek `message` di `/status`, hapus `models/` lalu start ulang, atau salin model yang valid ke `MODEL_DIR`. Jangan pakai mode ini untuk produksi. |
-| Unduhan model gagal / offline | Salin `model_quint8_avx2.onnx` + `tokenizer.json` dari mesin lain ke `MODEL_DIR`, atau arahkan `MODEL_DIR` ke salinan yang ada. |
+| Unduhan model gagal / offline | Salin `model_quint8_avx2.onnx` + `tokenizer.json` dari mesin lain ke `recommendation-service/models/` (atau folder `MODEL_DIR`), lalu jalankan ulang `.\setup.ps1` / `.\run.ps1`. |
+| `.\setup.ps1` / `.\run.ps1` diblokir (`running scripts is disabled`) | PowerShell Execution Policy. Jalankan `powershell -ExecutionPolicy Bypass -File .\setup.ps1` lalu `powershell -ExecutionPolicy Bypass -File .\run.ps1`, atau `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
 | `401 Invalid or missing sidecar token` | `SIDECAR_TOKEN` diisi tetapi header `X-Sidecar-Token` tidak cocok; samakan dengan `RECOMMENDATION_SERVICE_TOKEN` di backend. |
 | `422` pada `/internal/sync` | Payload buku tidak valid (mis. field wajib kosong). Cek log backend `[recommendations]`. |
 | Backend log "Layanan rekomendasi sedang tidak tersedia" | Sidecar belum jalan / port salah. Jalankan `.\run.ps1` dan cocokkan `RECOMMENDATION_SERVICE_URL`. |

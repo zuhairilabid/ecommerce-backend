@@ -1,5 +1,5 @@
-# Creates the virtual environment and installs dependencies.
-# No Hugging Face token is needed: the model runs locally from ONNX.
+# Creates the virtual environment, installs dependencies, and downloads the
+# local ONNX model into .\models. No Hugging Face token is needed.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
@@ -12,7 +12,16 @@ $python = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
 Write-Host "Installing dependencies..."
 & $python -m pip install --upgrade pip --quiet
 & $python -m pip install -r requirements.txt
+if ($LASTEXITCODE -ne 0) {
+    throw "Dependency installation failed."
+}
+
+Write-Host ""
+Write-Host "Preparing local embedding model (~120 MB, downloaded once)..."
+& $python download_model.py
+if ($LASTEXITCODE -ne 0) {
+    throw "Model download failed. Fix the error above, then run .\setup.ps1 again."
+}
 
 Write-Host ""
 Write-Host "Done. Start the sidecar with:  .\run.ps1" -ForegroundColor Green
-Write-Host "The first start downloads the quantized model (~120 MB) into .\models."
