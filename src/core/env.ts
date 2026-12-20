@@ -21,6 +21,10 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().trim().optional(),
   SUPABASE_STORAGE_BUCKET: z.string().trim().min(1).default("pengajuan-media"),
   SUPABASE_PRODUCT_BUCKET: z.string().trim().min(1).default("produk-media"),
+  // Internal semantic search + session recommendation sidecar (FastAPI/ONNX).
+  RECOMMENDATION_SERVICE_URL: z.string().trim().optional(),
+  RECOMMENDATION_SERVICE_TOKEN: z.string().trim().optional(),
+  RECOMMENDATION_SYNC_INTERVAL_MS: z.coerce.number().int().positive().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -47,4 +51,9 @@ export const env = {
     .filter(Boolean),
   supabaseUrl: raw.SUPABASE_URL || undefined,
   supabaseServiceRoleKey: raw.SUPABASE_SERVICE_ROLE_KEY || undefined,
+  recommendationServiceUrl: (
+    raw.RECOMMENDATION_SERVICE_URL || "http://127.0.0.1:8100"
+  ).replace(/\/$/, ""),
+  recommendationServiceToken: raw.RECOMMENDATION_SERVICE_TOKEN || undefined,
+  recommendationSyncIntervalMs: raw.RECOMMENDATION_SYNC_INTERVAL_MS ?? 60_000,
 } as const;

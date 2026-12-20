@@ -41,7 +41,9 @@ Seluruh endpoint backend berada di bawah prefix **`/api/v1`** dan menggunakan me
 | **Profil & Alamat** | `PATCH /profile`, `PATCH /profile/password`, `PATCH /profile/email` | Admin memakai `changeAdminPasswordSchema` (min. 8 char, huruf besar+kecil+angka); `updateEmail` cek `currentPassword` & unik `409`; seluruh mutasi menyinkronkan `authUserCache` |
 | **Profil & Alamat** | `GET/POST /addresses`, `PATCH/DELETE /addresses/:id` | Telepon 10–20 digit angka, kode pos 5 digit, alamat min. 10 karakter |
 | **Katalog Publik** | `GET /books`, `GET /books/:id` (`slug`/UUID) | Hanya buku `published`, format via `serializeBooks` |
-| **Semantic Search** | `GET /books/search` (`q, limit`) | Semantic search berbobot atas `judul` & `deskripsi` dengan ekspansi konsep akademik dwi-bahasa (ID–EN) |
+| **Semantic Search** | `GET /books/search` (`q` maks. 200, `limit` 1–50 default 24) | Hybrid semantic search lintas bahasa via sidecar (`judul` + `deskripsi` + kategori + kata kunci + penulis, `SEMANTIC_WEIGHT` 0.75 + lexical overlap); `searchMatch: { matchedIn, matchedTerms, isSemanticOnly, relevancePercent }`; fallback otomatis ke pencarian lexical/trigram lama bila sidecar tidak tersedia |
+| **Buku Serupa** | `GET /books/:id/similar` (`limit` 1–20 default 6; `:id` `slug`/UUID buku `published`) | `RecommendedBook[]` (`Book` + `recommendation: { score, reason }`); nearest-neighbour cosine via sidecar, fallback buku lain sekategori (`Buku lain dari kategori yang sama`) |
+| **Rekomendasi Sesi** | `GET /recommendations/home` (`sessionId?`, `limit` 1–20 default 8), `GET /recommendations/session/:sessionId`, `POST /recommendations/session/:sessionId/events`, `DELETE /recommendations/session/:sessionId/events/:eventId`, `DELETE /recommendations/session/:sessionId/events` (`book_id`, `type?`), `DELETE /recommendations/session/:sessionId`, `POST /recommendations/session/:sessionId/recommend` (`{ limit?, genre?, diversify? }`) | Rekomendasi berbasis sesi anonim (`sessionId` cocok `^[A-Za-z0-9_-]{6,64}$`). Event: `search` (`query` wajib) atau `view`/`cart`/`like`/`dislike` (`bookId` UUID buku `published` wajib; `like`/`dislike` saling menggantikan). Tanpa `sessionId` atau tanpa sinyal → buku populer. Fallback populer bila sidecar mati; endpoint sesi mengembalikan `503` bila sidecar mati |
 | **Koleksi Beranda** | `GET /book-collections` | `{ latest, promotions, bestsellers }` maks. 8 buku `published` per kelompok (`bestsellers` dari total unit pesanan berstatus `paid`) |
 | **Kategori Publik** | `GET /categories` | Daftar kategori + jumlah buku `published` |
 | **Keranjang** | `GET/DELETE /cart`, `POST /cart/items`, `PATCH/DELETE /cart/items/:bookId` | Maks. 99 unit/buku, `qty = 0` menghapus item; hanya buku `published` dengan harga live terbaru |
@@ -53,6 +55,9 @@ Seluruh endpoint backend berada di bawah prefix **`/api/v1`** dan menggunakan me
 | **Admin Kategori** | `GET/POST /admin/categories`, `POST /admin/categories/bulk-delete`, `PATCH/DELETE /admin/categories/:id` | `bulk-delete` menolak seluruh batch (`400`) jika ada kategori yang masih dipakai produk |
 | **Admin Pesanan & Stats** | `GET /admin/orders`, `GET /admin/orders/:id`, `GET /admin/dashboard/stats` | Read-only untuk admin (filter `q`, `status`, `startDate`, `endDate`) |
 | **Admin SSE** | `GET /admin/submissions/stream`, `GET /admin/submissions`, `GET /admin/submissions/:id`, `PATCH /admin/submissions/:id/status` | Stream event `connected`, `submission-created`, dan ping heartbeat setiap `25_000 ms` |
+| **Admin Rekomendasi** | `POST /admin/recommendations/sync` | Wajib token admin; memaksa sinkronisasi seluruh buku `published` ke sidecar rekomendasi (`{ count, embedded, cached, lastSync }`), `503` bila sidecar gagal |
+
+> Detail payload, bobot sinyal sesi, alasan rekomendasi, mekanisme fallback, dan rollback fitur rekomendasi ada di [`../RECOMMENDATIONS.md`](../RECOMMENDATIONS.md). Kontrak internal sidecar ada di [`../recommendation-service/README.md`](../recommendation-service/README.md).
 
 ## Contoh Payload `POST /api/v1/admin/books`
 

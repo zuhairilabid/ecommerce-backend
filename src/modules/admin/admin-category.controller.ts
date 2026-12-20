@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import { HttpError } from "../../core/http/http-error";
 import { db } from "../../db";
 import { books, categories } from "../../db/schema";
+import { scheduleCatalogueSync } from "../recommendations/recommendation.service";
 import type {
   BulkDeleteCategoriesInput,
   CategoryPayloadInput,
@@ -99,6 +100,8 @@ export async function updateCategory(req: Request<{ id: string }>, res: Response
     })
     .where(eq(categories.id, id))
     .returning();
+  // Category names are part of every book's embedded document.
+  scheduleCatalogueSync();
 
   res.json({
     success: true,

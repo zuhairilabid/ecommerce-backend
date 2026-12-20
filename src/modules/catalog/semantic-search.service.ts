@@ -99,7 +99,7 @@ function extractSearchTerms(rawQuery: string) {
   };
 }
 
-export async function searchBooks(req: Request, res: Response) {
+export async function searchBooksLexical(req: Request, res: Response) {
   const { q, limit } = res.locals.query as BookSearchQuery;
   const { normalized, queryTerms, relatedTerms } = extractSearchTerms(q);
 

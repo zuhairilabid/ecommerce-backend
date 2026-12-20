@@ -5,13 +5,14 @@ Seluruh dokumentasi backend bersifat mandiri di dalam repository ini. Sebelum me
 - [docs/02-kontrak-api.md](./docs/02-kontrak-api.md) — Prefix `/api/v1`, siklus status, format respons, dan daftar lengkap endpoint (termasuk 50 route teruji).
 - [docs/03-database-dan-storage.md](./docs/03-database-dan-storage.md) — Relasi 21 tabel Drizzle/Supabase, RLS, indeks `pg_trgm`, pool, dan bucket Storage.
 - [docs/04-panduan-maintenance.md](./docs/04-panduan-maintenance.md) — Setup lokal, checklist verifikasi, dan changelog backend.
+- [`RECOMMENDATIONS.md`](./RECOMMENDATIONS.md) & [`recommendation-service/README.md`](./recommendation-service/README.md) — Panduan fitur semantic search, buku serupa, dan rekomendasi sesi (sidecar FastAPI + ONNX lokal).
 
 ## Aturan Wajib Backend & Database
 1. **Konfigurasi Environment (`src/core/env.ts`):**
    - Seluruh variabel environment divalidasi dengan Zod di `src/core/env.ts`. Jangan memanggil `dotenv.config()` atau membaca `process.env` langsung di modul lain (kecuali `drizzle.config.ts` untuk CLI migrasi).
 2. **Arsitektur Modular (`src/core/`, `src/routes/index.ts`, `src/modules/*`):**
    - Infrastruktur lintas domain (`env.ts`, `constants.ts`, `http/`, `security/`, `storage/`, `middleware/`, `utils/`, `types/express.d.ts`) ditempatkan di `src/core/`.
-   - Setiap domain bisnis (`auth`, `account`, `catalog`, `cart`, `orders`, `submissions`, `admin`) berdiri mandiri di `src/modules/<domain>/` dan seluruh routing dirangkai oleh aggregator tipis `src/routes/index.ts`.
+   - Setiap domain bisnis (`auth`, `account`, `catalog`, `cart`, `orders`, `submissions`, `recommendations`, `admin`) berdiri mandiri di `src/modules/<domain>/` dan seluruh routing dirangkai oleh aggregator tipis `src/routes/index.ts`.
 3. **Prefix & Parser HTTP (`src/app.ts`, `src/routes/index.ts`):**
    - Seluruh endpoint berada di bawah prefix **`/api/v1`** dan menggunakan `PATCH` (bukan `PUT`) untuk pembaruan parsial.
    - Parser JSON global dibatasi `2mb`; tiga route unggahan base64 besar (`/api/v1/submissions/public` `35mb`, `/api/v1/admin/uploads/product-images` `25mb`, `/api/v1/admin/uploads/product-preview` `36mb`) wajib di-*bypass* dari parser `2mb` di `src/app.ts`.
@@ -30,11 +31,16 @@ Seluruh dokumentasi backend bersifat mandiri di dalam repository ini. Sebelum me
 8. **Aturan Bisnis Pesanan & Keranjang:**
    - Status pesanan bersifat **otomatis dari sistem** (checkout → `pending_payment`; bayar `POST /orders/:id/pay` → `paid` + inisialisasi `shipments` & `shipment_tracking_events`); jangan menambah endpoint mutasi status manual untuk admin.
    - Keranjang (`/cart*`) dan pembuatan pesanan (`/orders`) selalu merujuk harga terkini dan status `published` dari tabel `books`.
-9. **Git Remote:**
+9. **Rekomendasi & Sidecar (`src/modules/recommendations/`, `recommendation-service/`):**
+   - Sidecar FastAPI (`127.0.0.1:8100`) bersifat internal: jangan pernah memanggilnya dari frontend atau mengekspos port-nya ke publik; semua akses lewat endpoint `/api/v1` Express dengan validasi Zod.
+   - Gunakan `recommendation.client.ts` / `recommendation.service.ts` untuk berkomunikasi dengan sidecar; jangan membaca `process.env` langsung. Env: `RECOMMENDATION_SERVICE_URL`, `RECOMMENDATION_SERVICE_TOKEN` (sama dengan `SIDECAR_TOKEN` sidecar), `RECOMMENDATION_SYNC_INTERVAL_MS`.
+   - Setiap mutasi katalog admin (buku/kategori) wajib memanggil `scheduleCatalogueSync()` agar indeks sidecar mengikuti data `published` terbaru.
+   - Jangan menghapus fallback lexical (`searchBooksLexical`), kategori (`fallbackSimilar`), atau populer (`popularBooks`): backend harus tetap berfungsi penuh saat sidecar mati.
+10. **Git Remote:**
    - Push hanya ke `origin` branch `main` (`https://github.com/masuden0000/hr42-LPPM-BE.git`), jangan membuat branch lain dan jangan push/PR ke `upstream` kecuali diminta.
 
 ## Verifikasi & Dokumentasi Sebelum Selesai (Wajib)
 1. **Build & Lint:** `npm run build` (`eslint src && tsc`).
-2. **Uji Integrasi API:** `npm run test:routes` (`50` route unik `/api/v1` dalam transaksi rollback) dan verifikasi `GET http://localhost:8001/api/v1/health`.
+2. **Uji Integrasi API:** `npm run test:routes` (`50` route unik `/api/v1` dalam transaksi rollback) dan verifikasi `GET http://localhost:8001/api/v1/health`. Untuk fitur rekomendasi, pastikan sidecar hidup (`GET http://127.0.0.1:8100/status` → `ready: true`, `degraded: false`) dan uji endpoint `/books/search`, `/books/:id/similar`, `/recommendations/home`, serta `POST /admin/recommendations/sync`.
 3. **Update Dokumentasi (Wajib setiap ada perubahan kode signifikan):**
    - Perbarui [README.md](./README.md) dan dokumen relevan di [docs/](./docs/01-arsitektur.md) (`01-arsitektur.md`, `02-kontrak-api.md`, `03-database-dan-storage.md`, serta **Riwayat Perubahan** di `04-panduan-maintenance.md`) setiap kali menambah/mengubah endpoint `/api/v1`, skema Drizzle/Supabase, bucket Storage, aturan validasi Zod, atau struktur/tech stack.

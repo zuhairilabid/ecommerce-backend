@@ -5,7 +5,7 @@ import { idParamSchema } from "../../core/http/validation";
 import { validate } from "../../core/middleware/validate";
 import * as catalogController from "./catalog.controller";
 import { bookListQuerySchema, bookSearchQuerySchema } from "./catalog.schema";
-import { searchBooks } from "./semantic-search.service";
+import { searchBooks } from "../recommendations/recommendation.controller";
 
 export const catalogRouter = Router();
 

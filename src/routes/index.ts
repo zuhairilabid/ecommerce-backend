@@ -7,6 +7,7 @@ import { authRouter } from "../modules/auth/auth.routes";
 import { cartRouter } from "../modules/cart/cart.routes";
 import { catalogRouter } from "../modules/catalog/catalog.routes";
 import { adminOrdersRouter, publicOrdersRouter } from "../modules/orders/order.routes";
+import { recommendationRouter } from "../modules/recommendations/recommendation.routes";
 import {
   adminSubmissionsRouter,
   publicSubmissionsRouter,
@@ -25,6 +26,7 @@ router.get("/health", (_req, res) => {
 router.use("/auth", authRouter);
 router.use("/", accountRouter);
 router.use("/", catalogRouter);
+router.use("/", recommendationRouter);
 router.use("/cart", cartRouter);
 router.use("/orders", publicOrdersRouter);
 router.use("/submissions", publicSubmissionsRouter);
