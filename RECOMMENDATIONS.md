@@ -401,6 +401,7 @@ Jalankan berurutan setelah instalasi atau perubahan:
 | `degraded: true` di `/status` | Model ONNX gagal dimuat. Hapus `models/` dan start ulang (butuh internet), atau salin model valid ke `MODEL_DIR`. Set `ALLOW_FALLBACK=0` di produksi agar gagal keras. |
 | Port 8100 terpakai | `Get-NetTCPConnection -LocalPort 8100 -State Listen \| Stop-Process -Force`, atau ubah port di `run.ps1` dan `RECOMMENDATION_SERVICE_URL`. |
 | `.\setup.ps1` / `.\run.ps1` diblokir (`running scripts is disabled`) | PowerShell Execution Policy. Jalankan `powershell -ExecutionPolicy Bypass -File .\setup.ps1` lalu `powershell -ExecutionPolicy Bypass -File .\run.ps1`, atau `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
+| Backend `npm run dev` restart terus-menerus / request kadang gagal (502/CORS) | `nodemon` mengawasi seluruh folder termasuk `recommendation-service/cache/` yang ditulis sidecar. Pastikan `nodemon.json` di root backend ada (`watch: ["src"]`), lalu restart `npm run dev`. |
 
 ---
 
