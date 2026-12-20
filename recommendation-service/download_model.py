@@ -1,4 +1,4 @@
-"""Pre-download the local ONNX embedding model into MODEL_DIR.
+r"""Pre-download the local ONNX embedding model into MODEL_DIR.
 
 Run from this folder with the sidecar virtual environment:
 
