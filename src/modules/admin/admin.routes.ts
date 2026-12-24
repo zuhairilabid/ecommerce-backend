@@ -6,6 +6,7 @@ import { validate } from "../../core/middleware/validate";
 import * as adminCatalogController from "./admin-catalog.controller";
 import * as adminCategoryController from "./admin-category.controller";
 import * as adminStatsController from "./admin-stats.controller";
+import * as recommendationController from "../recommendations/recommendation.controller";
 import {
   adminBookListQuerySchema,
   bulkDeleteCategoriesSchema,
@@ -94,3 +95,7 @@ adminRouter.delete(
 );
 
 adminRouter.get("/dashboard/stats", asyncHandler(adminStatsController.getAdminStats));
+adminRouter.post(
+  "/recommendations/sync",
+  asyncHandler(recommendationController.syncCatalogueAdmin),
+);

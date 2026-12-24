@@ -14,6 +14,7 @@ import {
   submissions,
 } from "../../db/schema";
 import { serializeBooks } from "../catalog/book.serializer";
+import { scheduleCatalogueSync } from "../recommendations/recommendation.service";
 import {
   buildBookConditions,
   requireBookByIdentifier,
@@ -183,6 +184,7 @@ export async function createBook(req: Request, res: Response) {
   });
 
   const [serialized] = await serializeBooks([created]);
+  scheduleCatalogueSync();
 
   res.status(201).json({
     success: true,
@@ -349,6 +351,7 @@ export async function updateBook(req: Request<{ id: string }>, res: Response) {
   });
 
   const [serialized] = await serializeBooks([updated]);
+  scheduleCatalogueSync();
 
   res.json({
     success: true,
@@ -368,6 +371,7 @@ export async function updateBookStatus(req: Request<{ id: string }>, res: Respon
     .returning();
 
   const [serialized] = await serializeBooks([updated]);
+  scheduleCatalogueSync();
 
   res.json({
     success: true,
@@ -472,6 +476,7 @@ export async function deleteBook(req: Request<{ id: string }>, res: Response) {
   const book = await requireBookByIdentifier(req.params.id);
 
   await db.delete(books).where(eq(books.id, book.id));
+  scheduleCatalogueSync();
 
   res.json({ success: true, message: "Produk berhasil dihapus." });
 }

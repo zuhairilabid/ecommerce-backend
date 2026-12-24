@@ -1,16 +1,22 @@
 import { env } from "./core/env";
 import { createApp } from "./app";
 import { sqlClient } from "./db";
+import {
+  startRecommendationSync,
+  stopRecommendationSync,
+} from "./modules/recommendations/recommendation.service";
 
 const app = createApp();
 
 const server = app.listen(env.PORT, env.HOST, () => {
   console.log(`[lppm-backend] listening on http://${env.HOST}:${env.PORT}`);
   console.log(`[lppm-backend] environment: ${env.NODE_ENV}`);
+  startRecommendationSync();
 });
 
 async function shutdown(signal: string) {
   console.log(`[lppm-backend] received ${signal}, shutting down...`);
+  stopRecommendationSync();
 
   server.close(async () => {
     try {
