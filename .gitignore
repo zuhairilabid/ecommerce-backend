@@ -9,7 +9,6 @@ eslint.config.mjs
 Test.ts
 .dockerignore
 /src/drizzle.config.ts
-*.txt
 /postman
 .postman
 migrate-debug.ts
